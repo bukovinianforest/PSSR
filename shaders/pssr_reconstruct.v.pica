@@ -1,0 +1,54 @@
+; PSSR reconstruction pass (src/pass.cpp).
+; Draws a 4x4-vertex grid over the tilted 240x400 top-screen target. Clip x follows texture u (the
+; 240-pixel axis) and clip y texture v (the 400-pixel axis).
+;
+; v0 = (side_u, side_v, inner_u, inner_v). side -1/+1 selects the edge; inner 1 moves the vertex inward by
+; geo.xy (clip units) onto the line where the sharpening taps reach their full one-texel offset. Between
+; the edge and that line the tap mask ramps linearly from geo.zw to 1, which keeps the outward tap on the
+; first/last source texel centre: no tap reads outside the rendered region.
+;
+; tc0 = centre sample, tc1 = tc0 - tap * mask, tc2 = tc0 + tap * mask (texture unit 2 uses texcoord2).
+
+.fvec geo, tcm, tap
+
+.constf constants(1.0, 0.0, -0.5, 0.5)
+.alias ones  constants.xxxx
+.alias zeros constants.yyyy
+
+.out outpos position
+.out outclr color
+.out outtc0 texcoord0
+.out outtc1 texcoord1
+.out outtc2 texcoord2
+
+.proc main
+	; position.xy = side * (1 - inner * inset), z = -0.5, w = 1
+	mul r0.xy, geo.xy, v0.zw
+	add r0.xy, ones, -r0
+	mul r0.xy, v0.xy, r0.xy
+	mov r1, zeros
+	mov r1.xy, r0.xy
+	mov r1.z, constants.z
+	mov r1.w, ones
+	mov outpos, r1
+	mov outclr, ones
+
+	; tc0 = (U0 + x * U1, V0 + y * V1)
+	mov r2, zeros
+	mul r2.xy, tcm.yw, r0.xy
+	add r2.xy, tcm.xz, r2.xy
+	mov outtc0, r2
+
+	; mask = outer + inner * (1 - outer); offset = tap * mask
+	mov r3, geo
+	add r4.xy, ones, -r3.zw
+	mul r4.xy, v0.zw, r4.xy
+	add r4.xy, r3.zw, r4.xy
+	mul r4.xy, tap.xy, r4.xy
+	mov r5, zeros
+	add r5.xy, r2.xy, -r4.xy
+	mov outtc1, r5
+	add r5.xy, r2.xy, r4.xy
+	mov outtc2, r5
+	end
+.end

@@ -66,3 +66,14 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# This project's own Makefiles are sources (the CMake rule above ignores generated ones)
+!/Makefile
+!/example/Makefile
+
+# 3DS build outputs
+*.3dsx
+*.elf
+*.smdh
+*.shbin
+*.map
