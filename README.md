@@ -151,3 +151,7 @@ The bottom screen also shows live telemetry.
 ## Status
 
 Version 0.1.0. Host-tested and checked in Azahar. **Not yet measured on a physical Old 3DS.**
+
+## License
+
+MIT, see [LICENSE](LICENSE).
