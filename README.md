@@ -1,4 +1,4 @@
-# PSSR: Pica Scaled Resolution
+# PSSR: Pica Super Scaled Resolution
 
 Reduced-resolution 3D rendering for Nintendo 3DS homebrew built on citro3d. The game draws its 3D
 world into a smaller viewport of an offscreen target. PSSR then rebuilds the 400x240 top-screen image
