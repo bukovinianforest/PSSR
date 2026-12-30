@@ -15,6 +15,22 @@ controller (DRS) can choose the scale for you from frame timings.
   no readback, no exceptions or RTTI.
 - **C API** (`include/pssr/pssr.h`) for both C and C++ games. The library itself needs no C++ runtime.
 
+## Filters
+
+The same frame of the example scene, rendered at 70 % (280x168) and shown at 6x zoom. The white
+crosshair is HUD: it is drawn after the reconstruction, so it stays sharp with every filter.
+
+![Native, Nearest, Bilinear and PicaSharpen at 70 %](docs/images/filters_70_zoom.png)
+
+| Filter | Look | TEV stages |
+|---|---|---|
+| Nearest | hard pixels, uneven edges | 1 |
+| Bilinear | smooth, a bit soft | 1 |
+| PicaSharpen | Bilinear with crisper edges; slight halos on hard edges | 4 |
+
+[The same comparison at 50 % (200x120)](docs/images/filters_50_zoom.png). All pictures are framebuffer
+captures from the Azahar emulator, not from a console.
+
 ## Why it is not a "Steam Deck" style global scaler
 
 On a Steam Deck, gamescope can upscale any game because it is a compositor: it sits between the game
@@ -84,6 +100,32 @@ then draws scaled worlds into it and allocates no VRAM. To grade colours in the 
 TEV stage (1, or 4 with sharpening). Configure your stages from there with `GPU_PREVIOUS` as input,
 then call `pssr_resolve_draw()`. If PicaSharpen would leave fewer than `reserved_stages` free, the
 pass falls back to Bilinear and counts it in `sharpen_fallbacks`.
+
+Two stages are enough for simple grading on top of PicaSharpen. This one is contrast, as a black
+level plus gain:
+
+```c
+int s = pssr_resolve_begin(top, 2);            // instead of pssr_world_end(top)
+if (s >= 0) {                                  // -1 on a native frame: nothing to resolve
+    C3D_TexEnv* e = C3D_GetTexEnv(s);          // previous - 0.10
+    C3D_TexEnvSrc(e, C3D_RGB, GPU_PREVIOUS, GPU_CONSTANT, 0);
+    C3D_TexEnvFunc(e, C3D_RGB, GPU_SUBTRACT);
+    C3D_TexEnvColor(e, 0xFF1A1A1A);
+    e = C3D_GetTexEnv(s + 1);                  // x 1.25 (0.627 x 2)
+    C3D_TexEnvSrc(e, C3D_RGB, GPU_PREVIOUS, GPU_CONSTANT, 0);
+    C3D_TexEnvFunc(e, C3D_RGB, GPU_MODULATE);
+    C3D_TexEnvColor(e, 0xFFA0A0A0);
+    C3D_TexEnvScale(e, C3D_RGB, GPU_TEVSCALE_2);
+    pssr_resolve_draw();
+}
+```
+
+Another pair that fits is a brightening curve, `x(2 - x)`, as `GPU_INTERPOLATE` of (white, previous,
+previous), and a cheap desaturation that interpolates towards the green channel
+(`GPU_TEVOP_RGB_SRC_G`). A filmic tone mapper does not fit in two stages. Native frames skip the
+resolve, so apply the same grading there yourself if the look has to match.
+
+![PicaSharpen alone, with a curve and desaturation, and with contrast](docs/images/sharpen_colour.png)
 
 ## Memory
 
